@@ -1,0 +1,20 @@
+# Unified benchmark parameters shared across CPU (Fedora) and GPU (Windows) runs.
+model:
+  model_id: "iic/SenseVoiceSmall"
+  onnx_model_id: "iic/SenseVoiceSmall-onnx"
+  language: "zh"
+  use_itn: true
+
+audio:
+  sample_rate: 16000
+  min_duration_s: 1.0
+  max_duration_s: 10.0
+
+benchmark:
+  warmup_runs: 5
+  repeat_runs: 3
+  seed: 42
+  batch_sizes: [1, 4, 8, 16]
+  cpu_threads: [1, 2, 4, 8]
+  streaming_chunk_ms: 600
+  streaming_overlap_ms: 120

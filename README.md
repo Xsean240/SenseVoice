@@ -1,3 +1,5 @@
+> **课程项目说明**：本 Fork 包含《计算机组成与体系结构》课程的 SenseVoice-Small 短音频推理加速实验，复现说明见 [exp/README.md](./exp/README.md)，实验文档与日志见 [coa-speech-docs](https://github.com/Xsean240/coa-speech-docs)。
+
 ([简体中文](./README_zh.md)|English|[日本語](./README_ja.md))
 
 
