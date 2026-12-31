@@ -3,7 +3,7 @@
 # Copyright FunASR (https://github.com/QwenAudio/SenseVoice). All Rights Reserved.
 #  MIT License  (https://opensource.org/licenses/MIT)
 
-import os.path
+import os
 from pathlib import Path
 from typing import List, Union, Tuple
 import torch
@@ -66,7 +66,7 @@ class SenseVoiceSmallONNX:
         self.blank_id = 0
 
     def __call__(self, 
-                 wav_content: Union[str, np.ndarray, List[str]], 
+                 wav_content: Union[str, os.PathLike, np.ndarray, List[Union[str, os.PathLike, np.ndarray]]], 
                  language: List, 
                  textnorm: List,
                  tokenizer=None,
@@ -102,21 +102,26 @@ class SenseVoiceSmallONNX:
                 asr_res[row] = tokenizer.tokens2text(token_int) if tokenizer is not None else token_int
         return asr_res
 
-    def load_data(self, wav_content: Union[str, np.ndarray, List[str]], fs: int = None) -> List:
-        def load_wav(path: str) -> np.ndarray:
-            waveform, _ = librosa.load(path, sr=fs)
-            return waveform
+    def load_data(
+        self,
+        wav_content: Union[str, os.PathLike, np.ndarray, List[Union[str, os.PathLike, np.ndarray]]],
+        fs: int = None,
+    ) -> List[np.ndarray]:
+        def load_item(item: Union[str, os.PathLike, np.ndarray]) -> np.ndarray:
+            if isinstance(item, np.ndarray):
+                return item
+            if isinstance(item, (str, os.PathLike)):
+                waveform, _ = librosa.load(os.fspath(item), sr=fs)
+                return waveform
+            raise TypeError(f"The type of {item!r} is not in [str, PathLike, np.ndarray]")
 
-        if isinstance(wav_content, np.ndarray):
-            return [wav_content]
-
-        if isinstance(wav_content, str):
-            return [load_wav(wav_content)]
+        if isinstance(wav_content, (str, os.PathLike, np.ndarray)):
+            return [load_item(wav_content)]
 
         if isinstance(wav_content, list):
-            return [load_wav(path) for path in wav_content]
+            return [load_item(item) for item in wav_content]
 
-        raise TypeError(f"The type of {wav_content} is not in [str, np.ndarray, list]")
+        raise TypeError(f"The type of {wav_content} is not in [str, PathLike, np.ndarray, list]")
 
     def extract_feat(self, waveform_list: List[np.ndarray]) -> Tuple[np.ndarray, np.ndarray]:
         feats, feats_len = [], []
