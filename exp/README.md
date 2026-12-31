@@ -54,10 +54,28 @@ pip install -r requirements.txt
 pip install -r exp/requirements-exp.txt
 ```
 
-- 纯 CPU 机器（Fedora ThinkPad）默认安装 `onnxruntime`。
+- 纯 CPU 机器（Fedora ThinkPad）先安装 CPU 版 `torch`/`torchaudio`，再安装其余依赖与 `onnxruntime`（避免 `requirements.txt` 将 `torch` 覆盖为 CUDA 版，装完确认 `torch.__version__` 仍带 `+cpu`）。
 - NVIDIA GPU 机器（Windows B）请将 `onnxruntime` 替换为与本机 CUDA 匹配的 `onnxruntime-gpu`；若 Windows 用户名含中文，请将 `MODELSCOPE_CACHE` 指向纯英文目录。
+
+## Fedora 一键复现（成员 A）
+
+在 `SenseVoice/` 目录下执行（`PYTHON` 指向纯 CPU 虚拟环境中的解释器）：
+
+```bash
+# 1. 端到端冒烟复现（导出/核验 ONNX -> Roofline 探针 -> baseline / ort-fp32 / ort-int8）
+PYTHON=/path/to/.venv/bin/python bash scripts/run_fedora_all.sh --smoke
+
+# 2. 全量 200 条 AISHELL-1 评测 + Linux perf 硬件计数
+PYTHON=/path/to/.venv/bin/python bash scripts/run_fedora_all.sh \
+  /path/to/aishell1/data_aishell/manifest.jsonl \
+  ./outputs_onnx ../coa-speech-docs/logs --with-perf
+
+# 3. 使用内置脚本核算微平均 CER
+/path/to/.venv/bin/python runtime/llama.cpp/benchmarks/compute_cer.py \
+  --refs /path/to/refs_compute_cer.json --hyp_dir ./outputs_hyps/ort-int8
+```
 
 ## 协作与分支约定
 
-- 两位成员模块完全互斥，通过各自功能分支 + Pull Request 合并至本 Fork 的 `main`。
-- 拟向上游提交的通用修复从 `upstream/main` 单独切出 `fix/<topic>` 分支，不混入 `exp/` 目录内容。
+- 两位成员模块完全互斥，所有课程开发与日志通过各自功能分支 + 组内 Pull Request 合并至本 Fork 的 `main`。
+- 本项目不向上游 `QwenAudio/SenseVoice` 提交 PR，所有实验改动均保留在本 Fork 仓库中。

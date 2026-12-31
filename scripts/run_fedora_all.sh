@@ -2,7 +2,56 @@
 set -euo pipefail
 
 # One-click reproduction for Fedora ThinkPad CPU benchmarks (Member A).
-MANIFEST="${1:?Usage: $0 <manifest.jsonl> [onnx_dir] [logs_dir] [--with-perf]}"
+if [ "${1:-}" = "--smoke" ]; then
+  ONNX_DIR="${2:-./outputs_onnx}"
+  OUT_DIR="${3:-./outputs_smoke_repro}"
+  PYTHON="${PYTHON:-python}"
+  NPROC_AVAIL="$(nproc)"
+  BASE_THREADS=4
+  if [ "${NPROC_AVAIL}" -lt "${BASE_THREADS}" ]; then
+    BASE_THREADS="${NPROC_AVAIL}"
+  fi
+  CPU_SET="0-$((BASE_THREADS - 1))"
+  mkdir -p "${ONNX_DIR}" "${OUT_DIR}"
+
+  echo "=== [smoke] 1. Export/Verify FP32 & INT8 ONNX ==="
+  "${PYTHON}" exp/export_onnx.py --output-dir "${ONNX_DIR}"
+
+  echo "=== [smoke] 2. Hardware & Roofline Profile ==="
+  "${PYTHON}" exp/profile_hw.py \
+    --onnx-dir "${ONNX_DIR}" --machine fedora-thinkpad \
+    --output "${OUT_DIR}/fedora-thinkpad_roofline_smoke.json"
+
+  SMOKE_DIR="$("${PYTHON}" -c "from modelscope.hub.snapshot_download import snapshot_download; print(snapshot_download('iic/SenseVoiceSmall'))")"
+
+  echo "=== [smoke] 3. PyTorch FP32 Baseline (t=${BASE_THREADS}) ==="
+  taskset -c "${CPU_SET}" "${PYTHON}" exp/bench_baseline.py \
+    --smoke --device cpu --threads "${BASE_THREADS}" \
+    --warmup 2 --repeats 1 --machine fedora-thinkpad \
+    --config-name "baseline-smoke" \
+    --output "${OUT_DIR}/fedora-thinkpad_baseline_smoke.json" \
+    --hyp-dir "${OUT_DIR}/hyp_baseline"
+
+  echo "=== [smoke] 4. ORT FP32 & INT8 (t=${BASE_THREADS}) ==="
+  taskset -c "${CPU_SET}" "${PYTHON}" exp/bench_ort.py \
+    --onnx-dir "${ONNX_DIR}" --smoke-dir "${SMOKE_DIR}" \
+    --threads "${BASE_THREADS}" --warmup 2 --repeats 1 \
+    --machine fedora-thinkpad --config-name "ort-fp32-smoke" \
+    --output "${OUT_DIR}/fedora-thinkpad_ort-fp32_smoke.json" \
+    --hyp-dir "${OUT_DIR}/hyp_ort-fp32"
+
+  taskset -c "${CPU_SET}" "${PYTHON}" exp/bench_ort.py \
+    --onnx-dir "${ONNX_DIR}" --quantize --smoke-dir "${SMOKE_DIR}" \
+    --threads "${BASE_THREADS}" --warmup 2 --repeats 1 \
+    --machine fedora-thinkpad --config-name "ort-int8-smoke" \
+    --output "${OUT_DIR}/fedora-thinkpad_ort-int8_smoke.json" \
+    --hyp-dir "${OUT_DIR}/hyp_ort-int8"
+
+  echo "Smoke reproduction done. Outputs written to ${OUT_DIR}"
+  exit 0
+fi
+
+MANIFEST="${1:?Usage: $0 [--smoke | <manifest.jsonl> [onnx_dir] [logs_dir] [--with-perf]]}"
 ONNX_DIR="${2:-./outputs_onnx}"
 LOGS_DIR="${3:-../coa-speech-docs/logs}"
 WITH_PERF="${4:-}"
